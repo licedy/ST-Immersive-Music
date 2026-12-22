@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>声临其境 (ST-Immersive-Music) — 插件发布说明</title>
+  <meta name="description" content="SillyTavern / TauriTavern 原创自用沉浸式听歌与剧情配乐扩展插件（纯原生 ES Module 免编译）。" />
+  <meta property="og:title" content="声临其境 (ST-Immersive-Music)" />
+  <meta property="og:description" content="SillyTavern / TauriTavern 原创自用沉浸式听歌与剧情配乐扩展插件（纯原生 ES Module 免编译）。" />
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #111318;
+      --card: #181b22;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #e8ecf2;
+      --muted: #9aa3b2;
+      --accent: #7aa2f7;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f5f6f9;
+        --card: #ffffff;
+        --border: rgba(15, 23, 42, 0.1);
+        --text: #1a202c;
+        --muted: #5a6577;
+        --accent: #3b66d4;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 22px;
+    }
+    .header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 600;
+    }
+    .ver {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      color: var(--accent);
+      border: 1px solid var(--border);
+      padding: 2px 9px;
+      border-radius: 6px;
+    }
+    .meta {
+      margin-top: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.92rem;
+    }
+    li + li { margin-top: 6px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(128, 138, 160, 0.16);
+    }
+    .note {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <div class="header">
+        <h1>声临其境（ST-Immersive-Music）</h1>
+        <span id="preview-version" class="ver">v1.0.0</span>
+      </div>
+      <div class="meta">
+        SillyTavern / TauriTavern 原生扩展插件 · 纯原生 ES Module 免编译架构 · 原创自用
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>插件简介</h2>
+      <ul>
+        <li><strong>多音源开箱即用</strong>：内置免部署多渠道搜歌与无感换源（网易云音乐 + QQ 音乐 + Meting），支持自建网易云接口扫码 / Cookie 登录、本机 IndexedDB 音频导入与歌单自由导入导出。</li>
+        <li><strong>五形态悬浮播放器</strong>：迷你胶囊、灵动黑胶唱片、悬浮双行歌词、22px 情景微条（跟随酒馆美化配色 + 贴顶自动让位零遮挡 + 渐隐微特效）、完整音乐面板，支持外语歌曲双语同步歌词。</li>
+        <li><strong>三引擎剧情选歌与零残留融入</strong>：支持免 API 本地识曲、副 API 零延迟后台预选、主 API 跟随正文配乐，提供 4 档剧情融入与全提示词模板编辑；关闭开关立即 100% 清理 DOM 与上下文注入槽位。</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>最近更新记录（v1.0.0 · 2026-12-22）</h2>
+      <ul>
+        <li>初始化纯原生 ES Module 免编译仓库结构（酒馆直接加载根目录 <code>manifest.json</code> → <code>index.js</code>）。</li>
+        <li>落地五形态悬浮播放器、多音源搜歌登录、本机音频库、三引擎剧情选歌、4 档零残留融入及 <code>/声临其境</code> 斜杠命令。</li>
+      </ul>
+    </section>
+
+    <div class="note">
+      提示：本页面仅为 AI Studio Build 环境的极简静态发布说明页（位于独立的 <code>/preview/</code> 目录），插件实际运行于 SillyTavern / TauriTavern 客户端中。
+    </div>
+  </main>
+</body>
+</html>

@@ -1,14 +1,15 @@
 {
-  "name": "react-example",
+  "name": "st-immersive-music",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
-    "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "dev": "node preview/server.mjs",
+    "start": "node preview/server.mjs",
+    "sync-version": "node scripts/sync-version.mjs",
+    "build": "node scripts/check-syntax.mjs",
+    "lint": "node scripts/check-syntax.mjs",
+    "test": "node --test scripts/test-immersive-music.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

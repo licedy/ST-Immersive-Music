@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "声临其境 (ST-Immersive-Music)",
+  "description": "SillyTavern / TauriTavern 原创自用沉浸式听歌与剧情配乐扩展插件（纯原生 ES Module 免编译架构）。",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

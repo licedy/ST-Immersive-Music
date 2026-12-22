@@ -1,0 +1,65 @@
+// 声临其境（ST-Immersive-Music）— 版本常量、键名与默认配置
+
+const PLUGIN_VERSION = '1.0.0';
+const LOG_PREFIX = '[声临其境]';
+const SETTINGS_KEY = 'stImmersiveMusic';
+const EXTENSION_KEY = '__stImmersiveMusicExtensionState';
+
+const defaultSettings = {
+    immersiveMusicEnabled: false,
+    immersiveMusicQrQuickToggle: true,
+    immersiveMusicSkinMode: 'pill',
+    immersiveMusicAmbientStyle: 'vision',
+    immersiveMusicAmbientOpacity: 0.46,
+    immersiveMusicAmbientDock: 'dock_auto',
+    immersiveMusicAmbientPushChat: true,
+    immersiveMusicAmbientSidePad: 22,
+    immersiveMusicAmbientDrawerTab: 'lyrics',
+    immersiveMusicAmbientDrawerHeight: 196,
+    immersiveMusicAmbientFx: 'auto',
+    immersiveMusicAmbientRadioColor: 'rgb',
+    immersiveMusicAmbientDensity: 'subtle',
+    immersiveMusicAmbientAutoDim: true,
+    immersiveMusicPlayMode: 'list',
+    immersiveMusicVolume: 0.7,
+    immersiveMusicImmersionLevel: 'off',
+    immersiveMusicLyricMode: 'segment',
+    immersiveMusicLyricTransMode: 'bilingual',
+    immersiveMusicLyricBoxHeight: 132,
+    immersiveMusicDrawerCollapsed: false,
+    immersiveMusicInjectWhenPaused: false,
+    immersiveMusicPromptTemplate: '',
+    immersiveMusicApiMode: 'builtin',
+    immersiveMusicApiBaseUrl: '',
+    immersiveMusicRealIpEnabled: true,
+    immersiveMusicQuality: 'exhigh',
+    immersiveMusicNeteaseCookie: '',
+    immersiveMusicNeteaseUserId: '',
+    immersiveMusicNeteaseNickname: '',
+    immersiveMusicNeteaseVipType: 0,
+    immersiveMusicStoryAutoSwitch: false,
+    immersiveMusicStorySearchMode: 'local',
+    immersiveMusicVocalPreference: 'vocal',
+    immersiveMusicStoryCooldownSec: 60,
+    immersiveMusicMainApiPromptTemplate: '',
+    immersiveMusicSubApiTiming: 'async_zero_delay',
+    immersiveMusicSubApiSource: 'custom',
+    immersiveMusicSubApiSharedChannelId: '',
+    immersiveMusicSubApiUrl: '',
+    immersiveMusicSubApiKey: '',
+    immersiveMusicSubApiModel: '',
+    immersiveMusicSubApiTimeoutSec: 15,
+    immersiveMusicSubApiPromptTemplate: '',
+    immersiveMusicStoryMoodRules: '',
+    immersiveMusicMyPlaylist: [],
+    immersiveMusicPlayerX: -1,
+    immersiveMusicPlayerY: -1,
+};
+
+export {
+    EXTENSION_KEY,
+    LOG_PREFIX,
+    PLUGIN_VERSION,
+    SETTINGS_KEY,
+    defaultSettings,
+};

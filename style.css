@@ -1,0 +1,25 @@
+/* 声临其境（ST-Immersive-Music）— 扩展设置面板基础样式（悬浮播放器样式按需动态注入、关闭零残留） */
+
+#st_im_settings_root .st-im-version-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    margin-left: 6px;
+    border-radius: 6px;
+    font-size: 0.78em;
+    font-weight: 500;
+    opacity: 0.78;
+    border: 1px solid var(--SmartThemeBorderColor, rgba(160, 160, 175, 0.3));
+    background: rgba(128, 128, 145, 0.12);
+}
+
+#st_im_settings_root .inline-drawer-content {
+    padding-top: 8px;
+}
+
+#st_im_settings_root .st-im-section-box {
+    border: 1px solid var(--SmartThemeBorderColor, rgba(160, 160, 175, 0.25));
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: rgba(128, 128, 145, 0.06);
+}
