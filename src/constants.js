@@ -1,6 +1,6 @@
 // 声临其境（ST-Immersive-Music）— 版本常量、键名与默认配置
 
-const PLUGIN_VERSION = '1.0.0';
+const PLUGIN_VERSION = '1.0.1';
 const LOG_PREFIX = '[声临其境]';
 const SETTINGS_KEY = 'stImmersiveMusic';
 const EXTENSION_KEY = '__stImmersiveMusicExtensionState';
@@ -8,6 +8,7 @@ const EXTENSION_KEY = '__stImmersiveMusicExtensionState';
 const defaultSettings = {
     immersiveMusicEnabled: false,
     immersiveMusicQrQuickToggle: true,
+    immersiveMusicQrSetMountedOnce: false,
     immersiveMusicSkinMode: 'pill',
     immersiveMusicAmbientStyle: 'vision',
     immersiveMusicAmbientOpacity: 0.46,

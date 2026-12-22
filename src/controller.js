@@ -1411,9 +1411,10 @@ function bindImmersiveMusicSettings({ saveSettings = saveExtensionSettings } = {
         .prop('checked', settings.immersiveMusicQrQuickToggle !== false)
         .off('input.stImmersiveMusic')
         .on('input.stImmersiveMusic', function () {
-            settings.immersiveMusicQrQuickToggle = Boolean($(this).prop('checked'));
+            const nextQrEnabled = Boolean($(this).prop('checked'));
+            settings.immersiveMusicQrQuickToggle = nextQrEnabled;
             persist();
-            syncImmersiveMusicQrQuickToggle();
+            syncImmersiveMusicQrQuickToggle({ forceMountGlobal: nextQrEnabled });
         });
 
     skinEl

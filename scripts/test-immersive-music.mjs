@@ -43,6 +43,9 @@ import {
     parsePlainTextPlaylist,
     parseSubApiSongPickerResponse,
     rankStorySearchResults,
+    reconcileNativeQuickReply,
+    NATIVE_QR_COMMAND,
+    NATIVE_QR_SET_NAME,
     resolveAmbientEffect,
     stripNonStoryMarkup,
 } from '../src/core.js';
@@ -682,4 +685,96 @@ test('Quick copy formatters, bilingual display modes, prompt injection, and layo
     assert.equal(IMMERSIVE_MUSIC_AMBIENT_RADIO_COLOR_META.theme.shortLabel, '电台·单');
 });
 
+test('reconcileNativeQuickReply registers native Quick Reply v2 set without independent DOM and respects user QR edits', async () => {
+    const sets = new Map();
+    const globalSetNames = [];
 
+    const mockQrApi = {
+        getSetByName(name) {
+            return sets.get(name);
+        },
+        async createSet(name, props = {}) {
+            const set = { name, ...props, qrList: [] };
+            sets.set(name, set);
+            return set;
+        },
+        createQuickReply(setName, label, props = {}) {
+            const set = sets.get(setName);
+            const qr = {
+                label,
+                icon: props.icon || '',
+                showLabel: Boolean(props.showLabel),
+                message: props.message || '',
+                title: props.title || '',
+                dom: { title: '', dataset: {} },
+            };
+            set.qrList.push(qr);
+            return qr;
+        },
+        listGlobalSets() {
+            return [...globalSetNames];
+        },
+        addGlobalSet(name) {
+            if (!globalSetNames.includes(name)) {
+                globalSetNames.push(name);
+            }
+        },
+        removeGlobalSet(name) {
+            const idx = globalSetNames.indexOf(name);
+            if (idx >= 0) globalSetNames.splice(idx, 1);
+        },
+    };
+
+    // 1. First boot creates native QR set "声临其境" with /声临其境 command and mounts globally
+    const r1 = await reconcileNativeQuickReply(mockQrApi, {
+        qrEnabled: true,
+        musicEnabled: false,
+        mountedOnce: false,
+    });
+    assert.equal(r1.ready, true);
+    assert.equal(r1.mountedGlobal, true);
+    assert.equal(r1.mountedOnce, true);
+    const set = sets.get(NATIVE_QR_SET_NAME);
+    assert.ok(set);
+    assert.equal(set.qrList.length, 1);
+    assert.equal(set.qrList[0].message, NATIVE_QR_COMMAND);
+    assert.equal(set.qrList[0].icon, 'fa-headphones');
+    assert.equal(set.qrList[0].dom.dataset.stImEnabled, 'false');
+
+    // 2. Simulate user customizing QR in ST (icon-only + tucked into submenu so removed from top-level global sets)
+    set.qrList[0].showLabel = false;
+    set.qrList[0].label = '听歌';
+    mockQrApi.removeGlobalSet(NATIVE_QR_SET_NAME);
+
+    const r2 = await reconcileNativeQuickReply(mockQrApi, {
+        qrEnabled: true,
+        musicEnabled: true,
+        mountedOnce: true,
+        forceMountGlobal: false,
+    });
+    assert.equal(set.qrList.length, 1, 'should not duplicate customized QR button');
+    assert.equal(set.qrList[0].showLabel, false, 'should preserve user icon-only preference');
+    assert.equal(set.qrList[0].label, '听歌', 'should preserve user custom label');
+    assert.equal(r2.mountedGlobal, false, 'should respect user moving set into QR submenu');
+    assert.equal(set.qrList[0].dom.dataset.stImEnabled, 'true');
+
+    // 3. Turning off QR quick toggle unmounts from global sets and resets mountedOnce
+    mockQrApi.addGlobalSet(NATIVE_QR_SET_NAME);
+    const r3 = await reconcileNativeQuickReply(mockQrApi, {
+        qrEnabled: false,
+        musicEnabled: true,
+        mountedOnce: true,
+    });
+    assert.equal(r3.mountedGlobal, false);
+    assert.equal(r3.mountedOnce, false);
+
+    // 4. Re-checking QR quick toggle (forceMountGlobal: true) re-mounts globally
+    const r4 = await reconcileNativeQuickReply(mockQrApi, {
+        qrEnabled: true,
+        musicEnabled: true,
+        mountedOnce: false,
+        forceMountGlobal: true,
+    });
+    assert.equal(r4.mountedGlobal, true);
+    assert.equal(r4.mountedOnce, true);
+});

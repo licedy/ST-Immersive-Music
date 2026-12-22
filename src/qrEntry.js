@@ -1,22 +1,30 @@
-// 声临其境（ST-Immersive-Music）— 快捷开关入口与斜杠命令 `/声临其境` 模块
+// 声临其境（ST-Immersive-Music）— 原生快速回复（Quick Reply v2）集成与斜杠命令 `/声临其境` 模块
+// 严禁向 `#qr--bar` 或 `#send_form` 插入任何独立野生 DOM 节点；
+// 统一通过酒馆原生 `globalThis.quickReplyApi` 注册标准快速回复集「声临其境」，
+// 使其自然排入并可收进酒馆原生快速回复栏、合并集、悬浮收起按钮与右键子菜单中。
 
-import { getContext } from './host.js';
-import { extensionState, settings } from './state.js';
+import { LOG_PREFIX } from './constants.js';
+import { NATIVE_QR_SET_NAME, reconcileNativeQuickReply } from './core.js';
+import { eventSource, event_types, getContext } from './host.js';
+import { extensionState, saveExtensionSettings, settings } from './state.js';
 
 const QR_ENTRY_STATE_KEY = '__stImQrEntryState';
-const QR_TOGGLE_STYLE_ID = 'st-im-qr-style';
-const QR_TOGGLE_WRAP_ID = 'st-im-qr-entry-wrap';
-const QR_TOGGLE_BTN_ID = 'st-im-qr-toggle-btn';
+const LEGACY_DOM_IDS = [
+    'st-im-qr-entry-wrap',
+    'st-im-qr-style',
+    'bbt-im-qr-entry-wrap',
+    'bbt-immersive-music-qr-style',
+];
 
 let toggleCallback = null;
 
 function getQrEntryState() {
     return extensionState[QR_ENTRY_STATE_KEY] ??= {
-        qrBarObserver: null,
-        qrObservedSendForm: null,
-        qrObservedBar: null,
-        qrReadyHookBound: false,
         slashCommandRegistered: false,
+        appReadyHookBound: false,
+        retryTimer: null,
+        pendingForceMount: false,
+        syncChain: Promise.resolve(),
     };
 }
 
@@ -32,70 +40,14 @@ function triggerSetEnabled(nextEnabled) {
     }
 }
 
-function ensureQrToggleStyle() {
-    if (typeof document === 'undefined' || document.getElementById(QR_TOGGLE_STYLE_ID)) {
-        return;
-    }
-    const style = document.createElement('style');
-    style.id = QR_TOGGLE_STYLE_ID;
-    style.textContent = `
-#${QR_TOGGLE_WRAP_ID} {
-    display: inline-flex;
-    align-items: center;
-}
-#${QR_TOGGLE_WRAP_ID}.is-fallback-bar {
-    display: flex;
-    width: 100%;
-    padding: 2px 4px 0;
-    box-sizing: border-box;
-}
-#${QR_TOGGLE_BTN_ID} {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-    user-select: none;
-    -webkit-user-select: none;
-    transition: opacity 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-#${QR_TOGGLE_BTN_ID}:not(.is-im-on) {
-    opacity: 0.66;
-}
-#${QR_TOGGLE_BTN_ID}:not(.is-im-on):hover {
-    opacity: 0.92;
-}
-#${QR_TOGGLE_BTN_ID}.is-im-on {
-    opacity: 1;
-    border-color: var(--SmartThemeQuoteColor, rgba(135, 185, 255, 0.58));
-}
-#${QR_TOGGLE_BTN_ID}.is-im-on i {
-    color: var(--SmartThemeQuoteColor, inherit);
-}
-`;
-    document.head.appendChild(style);
-}
-
-function removeQrQuickToggleDom() {
+/**
+ * 清理历史版本遗留的野生独立 DOM 节点与样式（若存在），确保聊天区 100% 干净。
+ */
+function cleanupLegacyIndependentQrDom() {
     if (typeof document === 'undefined') return;
-    const state = getQrEntryState();
-    if (state.qrBarObserver) {
-        state.qrBarObserver.disconnect();
-        state.qrBarObserver = null;
+    for (const id of LEGACY_DOM_IDS) {
+        document.getElementById(id)?.remove();
     }
-    state.qrObservedSendForm = null;
-    state.qrObservedBar = null;
-    document.getElementById(QR_TOGGLE_WRAP_ID)?.remove();
-    document.getElementById(QR_TOGGLE_STYLE_ID)?.remove();
-}
-
-function updateQrToggleButtonVisual(btn) {
-    if (!btn) return;
-    const isOn = settings.immersiveMusicEnabled === true;
-    btn.classList.toggle('is-im-on', isOn);
-    btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
-    btn.title = isOn
-        ? '声临其境：已开启（点击一键关闭）'
-        : '声临其境：已关闭（点击一键开启）';
 }
 
 function registerImmersiveMusicSlashCommand() {
@@ -131,98 +83,86 @@ function registerImmersiveMusicSlashCommand() {
     }
 }
 
-function syncImmersiveMusicQrQuickToggle() {
-    if (typeof document === 'undefined') return;
+function scheduleNativeQrRetry(attempt = 0) {
+    const state = getQrEntryState();
+    if (state.retryTimer || attempt >= 8) {
+        return;
+    }
+    const delayMs = Math.min(2000, 300 * (attempt + 1));
+    state.retryTimer = setTimeout(() => {
+        state.retryTimer = null;
+        if (globalThis.quickReplyApi) {
+            const force = state.pendingForceMount;
+            state.pendingForceMount = false;
+            syncImmersiveMusicQrQuickToggle({ forceMountGlobal: force });
+        } else {
+            scheduleNativeQrRetry(attempt + 1);
+        }
+    }, delayMs);
+}
+
+function ensureAppReadyHook() {
+    const state = getQrEntryState();
+    if (state.appReadyHookBound || typeof eventSource?.on !== 'function' || !event_types?.APP_READY) {
+        return;
+    }
+    state.appReadyHookBound = true;
+    eventSource.on(event_types.APP_READY, () => {
+        const force = state.pendingForceMount;
+        state.pendingForceMount = false;
+        syncImmersiveMusicQrQuickToggle({ forceMountGlobal: force });
+    });
+}
+
+function syncImmersiveMusicQrQuickToggle({ forceMountGlobal = false } = {}) {
+    cleanupLegacyIndependentQrDom();
     registerImmersiveMusicSlashCommand();
-
-    if (settings.immersiveMusicQrQuickToggle === false) {
-        removeQrQuickToggleDom();
-        return;
-    }
-
-    const sendForm = document.getElementById('send_form');
-    const qrBar = document.getElementById('qr--bar');
-    if (!sendForm && !qrBar) {
-        const state = getQrEntryState();
-        if (!state.qrReadyHookBound && typeof globalThis.jQuery === 'function') {
-            state.qrReadyHookBound = true;
-            globalThis.jQuery(() => {
-                getQrEntryState().qrReadyHookBound = false;
-                syncImmersiveMusicQrQuickToggle();
-            });
-        }
-        return;
-    }
-
-    ensureQrToggleStyle();
-    const hostContainer = qrBar || sendForm;
-    const isFallback = !qrBar;
-
-    let wrap = document.getElementById(QR_TOGGLE_WRAP_ID);
-    let btn = document.getElementById(QR_TOGGLE_BTN_ID);
-    if (!wrap || !btn) {
-        wrap?.remove();
-        wrap = document.createElement('div');
-        wrap.id = QR_TOGGLE_WRAP_ID;
-        wrap.className = 'qr--buttons';
-
-        btn = document.createElement('div');
-        btn.id = QR_TOGGLE_BTN_ID;
-        btn.className = 'qr--button menu_button interactable';
-        btn.setAttribute('role', 'button');
-        btn.tabIndex = 0;
-        btn.innerHTML = '<i class="fa-solid fa-headphones"></i><span>声临其境</span>';
-
-        const onTrigger = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            triggerSetEnabled(!(settings.immersiveMusicEnabled === true));
-        };
-        btn.addEventListener('click', onTrigger);
-        btn.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                onTrigger(e);
-            }
-        });
-        wrap.appendChild(btn);
-    }
-
-    wrap.classList.toggle('is-fallback-bar', isFallback);
-    if (wrap.parentElement !== hostContainer) {
-        if (qrBar) {
-            qrBar.appendChild(wrap);
-        } else if (sendForm) {
-            sendForm.insertBefore(wrap, sendForm.firstChild);
-        }
-    }
-    updateQrToggleButtonVisual(btn);
+    ensureAppReadyHook();
 
     const state = getQrEntryState();
-    if (typeof MutationObserver !== 'undefined') {
-        if (!state.qrBarObserver) {
-            state.qrBarObserver = new MutationObserver(() => {
-                if (settings.immersiveMusicQrQuickToggle === false) return;
-                const curWrap = document.getElementById(QR_TOGGLE_WRAP_ID);
-                const curQrBar = document.getElementById('qr--bar');
-                if (!curWrap || (curQrBar && curWrap.parentElement !== curQrBar)) {
-                    syncImmersiveMusicQrQuickToggle();
-                }
-            });
+    const qrApi = globalThis.quickReplyApi;
+    if (!qrApi) {
+        if (forceMountGlobal) {
+            state.pendingForceMount = true;
         }
-        if (sendForm && state.qrObservedSendForm !== sendForm) {
-            state.qrBarObserver.observe(sendForm, { childList: true });
-            state.qrObservedSendForm = sendForm;
-        }
-        if (qrBar && state.qrObservedBar !== qrBar) {
-            state.qrBarObserver.observe(qrBar, { childList: true });
-            state.qrObservedBar = qrBar;
-        }
+        scheduleNativeQrRetry(0);
+        return;
     }
+
+    state.syncChain = state.syncChain
+        .catch(() => {})
+        .then(async () => {
+            const qrEnabled = settings.immersiveMusicQrQuickToggle !== false;
+            const prevMountedOnce = settings.immersiveMusicQrSetMountedOnce === true;
+
+            const result = await reconcileNativeQuickReply(qrApi, {
+                qrEnabled,
+                musicEnabled: settings.immersiveMusicEnabled === true,
+                mountedOnce: prevMountedOnce,
+                forceMountGlobal,
+            });
+
+            if (result.ready && Boolean(result.mountedOnce) !== prevMountedOnce) {
+                settings.immersiveMusicQrSetMountedOnce = Boolean(result.mountedOnce);
+                saveExtensionSettings();
+            }
+
+            if (forceMountGlobal && qrEnabled && qrApi.settings && qrApi.settings.isEnabled === false) {
+                globalThis.toastr?.info(
+                    `已注册原生快速回复集「${NATIVE_QR_SET_NAME}」，请在酒馆快速回复面板开启「启用快速回复」以显示按钮。`,
+                    '声临其境',
+                    { timeOut: 3200 },
+                );
+            }
+        })
+        .catch((error) => {
+            console.warn(`${LOG_PREFIX} 同步原生快速回复失败`, error);
+        });
 }
 
 export {
+    cleanupLegacyIndependentQrDom,
     configureQrEntry,
     registerImmersiveMusicSlashCommand,
-    removeQrQuickToggleDom,
     syncImmersiveMusicQrQuickToggle,
 };

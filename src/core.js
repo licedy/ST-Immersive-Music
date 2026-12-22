@@ -2060,6 +2060,118 @@ export {
     parsePlainTextPlaylist,
     parseSubApiSongPickerResponse,
     rankStorySearchResults,
+    reconcileNativeQuickReply,
     resolveAmbientEffect,
     stripNonStoryMarkup,
+    NATIVE_QR_COMMAND,
+    NATIVE_QR_DEFAULT_LABEL,
+    NATIVE_QR_SET_NAME,
 };
+
+const NATIVE_QR_SET_NAME = '声临其境';
+const NATIVE_QR_DEFAULT_LABEL = '声临其境';
+const NATIVE_QR_COMMAND = '/声临其境';
+const NATIVE_QR_MESSAGE_RE = /\/(?:声临其境|immersive-music)(?:\s|$)/i;
+
+function getNativeQrTooltip(musicEnabled) {
+    return musicEnabled === true
+        ? '声临其境：已开启（点击一键关闭）'
+        : '声临其境：已关闭（点击一键开启）';
+}
+
+function findPluginQrInSet(set) {
+    const list = Array.isArray(set?.qrList) ? set.qrList : [];
+    return (
+        list.find(item => NATIVE_QR_MESSAGE_RE.test(String(item?.message || '').trim()))
+        || list.find(item => String(item?.label || '').trim() === NATIVE_QR_DEFAULT_LABEL)
+        || null
+    );
+}
+
+/**
+ * 对接酒馆原生 Quick Reply v2 (`globalThis.quickReplyApi`) 的纯协调逻辑：
+ * - 绝不向 `#qr--bar` 或 `#send_form` 插入任何野生独立 DOM 节点；
+ * - 开启时自动维护标准快速回复集「声临其境」（含 `/声临其境` 快捷回复按钮），可被酒馆合并集、收纳脚本、右键子菜单及图标模式原生管理；
+ * - 尊重用户在酒馆快速回复面板对按钮图标、隐藏文字（showLabel）、移动或子菜单收纳的自定义修改；
+ * - 关闭开关时仅将「声临其境」移出全局激活集，下次重新勾选可一键恢复挂载。
+ */
+async function reconcileNativeQuickReply(qrApi, {
+    qrEnabled = true,
+    musicEnabled = false,
+    mountedOnce = false,
+    forceMountGlobal = false,
+} = {}) {
+    if (
+        !qrApi
+        || typeof qrApi.getSetByName !== 'function'
+        || typeof qrApi.createSet !== 'function'
+        || typeof qrApi.createQuickReply !== 'function'
+    ) {
+        return { ready: false, mountedGlobal: false, mountedOnce };
+    }
+
+    const listGlobalSets = () => (
+        typeof qrApi.listGlobalSets === 'function' && Array.isArray(qrApi.listGlobalSets())
+            ? qrApi.listGlobalSets()
+            : []
+    );
+
+    if (qrEnabled === false) {
+        if (typeof qrApi.removeGlobalSet === 'function' && listGlobalSets().includes(NATIVE_QR_SET_NAME)) {
+            qrApi.removeGlobalSet(NATIVE_QR_SET_NAME);
+        }
+        return { ready: true, mountedGlobal: false, mountedOnce: false };
+    }
+
+    let set = qrApi.getSetByName(NATIVE_QR_SET_NAME);
+    let newlyCreatedSet = false;
+    if (!set) {
+        set = await qrApi.createSet(NATIVE_QR_SET_NAME, {
+            disableSend: false,
+            placeBeforeInput: false,
+            injectInput: false,
+        });
+        newlyCreatedSet = true;
+    }
+
+    const tooltip = getNativeQrTooltip(musicEnabled);
+    let qr = findPluginQrInSet(set);
+    if (!qr) {
+        qr = qrApi.createQuickReply(NATIVE_QR_SET_NAME, NATIVE_QR_DEFAULT_LABEL, {
+            icon: 'fa-headphones',
+            showLabel: true,
+            message: NATIVE_QR_COMMAND,
+            title: tooltip,
+        });
+    } else {
+        qr.title = tooltip;
+        if (qr.dom) {
+            qr.dom.title = tooltip;
+            if (qr.dom.dataset) {
+                qr.dom.dataset.stImEnabled = musicEnabled === true ? 'true' : 'false';
+            }
+        }
+    }
+
+    let nextMountedOnce = Boolean(mountedOnce);
+    const shouldEnsureGlobal = forceMountGlobal === true || newlyCreatedSet || !nextMountedOnce;
+    if (shouldEnsureGlobal && typeof qrApi.addGlobalSet === 'function') {
+        if (!listGlobalSets().includes(NATIVE_QR_SET_NAME)) {
+            qrApi.addGlobalSet(NATIVE_QR_SET_NAME, true);
+        }
+        nextMountedOnce = true;
+    }
+
+    if (qr?.dom) {
+        qr.dom.title = tooltip;
+        if (qr.dom.dataset) {
+            qr.dom.dataset.stImEnabled = musicEnabled === true ? 'true' : 'false';
+        }
+    }
+
+    return {
+        ready: true,
+        mountedGlobal: listGlobalSets().includes(NATIVE_QR_SET_NAME),
+        mountedOnce: nextMountedOnce,
+    };
+}
